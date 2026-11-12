@@ -119,18 +119,43 @@ export default function Home() {
     if (!content.trim() || !user || posting) return
 
     setPosting(true)
-    const { error } = await supabase.from('tweets').insert([
-      {
-        user_id: user.id,
-        content: content.trim(),
-      },
-    ])
+    const text = content.trim()
+    const { data, error } = await supabase
+      .from('tweets')
+      .insert([
+        {
+          user_id: user.id,
+          content: text,
+        },
+      ])
+      .select('id')
+      .single()
     setPosting(false)
 
-    if (error) {
-      alert('Error al publicar el tweet: ' + error.message)
+    if (error || !data) {
+      alert('Error al publicar el tweet: ' + (error?.message ?? 'intenta de nuevo'))
     } else {
       setContent('')
+
+      const names = Array.from(
+        new Set((text.match(/(?<![\w@])@[A-Za-z0-9_]+/g) ?? []).map((match) => match.slice(1)))
+      )
+
+      if (names.length > 0) {
+        const { data: found } = await supabase
+          .from('profiles')
+          .select('id, username')
+          .or(names.map((name) => `username.ilike.${name}`).join(','))
+
+        const rows = (found ?? [])
+          .filter((profile) => profile.id !== user.id)
+          .map((profile) => ({ tweet_id: data.id as string, mentioned_user_id: profile.id }))
+
+        if (rows.length > 0) {
+          await supabase.from('tweet_mentions').insert(rows)
+        }
+      }
+
       fetchTweets(feed, user.id)
     }
   }

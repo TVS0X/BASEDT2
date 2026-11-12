@@ -41,6 +41,46 @@ function formatDate(value: string) {
   })
 }
 
+const tokenPattern = /(@[A-Za-z0-9_]+|#[\p{L}\p{N}_]+)/gu
+const mentionPattern = /^@[A-Za-z0-9_]+$/
+const hashtagPattern = /^#[\p{L}\p{N}_]+$/u
+
+function TweetText({ content }: { content: string }) {
+  const parts = content.split(tokenPattern)
+
+  return (
+    <p className="mt-1 whitespace-pre-line break-words text-foreground">
+      {parts.map((part, index) => {
+        if (mentionPattern.test(part)) {
+          return (
+            <Link
+              key={index}
+              href={`/profile/${part.slice(1)}`}
+              className="text-accent hover:underline"
+            >
+              {part}
+            </Link>
+          )
+        }
+
+        if (hashtagPattern.test(part)) {
+          return (
+            <Link
+              key={index}
+              href={`/search?q=${encodeURIComponent(part)}`}
+              className="text-accent hover:underline"
+            >
+              {part}
+            </Link>
+          )
+        }
+
+        return <span key={index}>{part}</span>
+      })}
+    </p>
+  )
+}
+
 export default function TweetCard({
   tweet,
   currentUserId,
@@ -103,7 +143,7 @@ export default function TweetCard({
             <span className="text-muted-foreground text-sm">{formatDate(tweet.created_at)}</span>
           </div>
 
-          <p className="mt-1 text-foreground whitespace-pre-line break-words">{tweet.content}</p>
+          <TweetText content={tweet.content} />
 
           <div className="flex space-x-8 mt-3 text-muted-foreground text-sm">
             <button

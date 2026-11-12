@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import ThemeToggle from '@/components/ThemeToggle'
 
-type NavIconName = 'home' | 'bell' | 'bookmark' | 'user'
+type NavIconName = 'home' | 'search' | 'bell' | 'bookmark' | 'user'
 
 interface NavItem {
   href: string
@@ -23,6 +23,7 @@ interface AccountProfile {
 
 const navItems: NavItem[] = [
   { href: '/', label: 'Inicio', icon: 'home' },
+  { href: '/search', label: 'Buscar', icon: 'search' },
   { href: '/notifications', label: 'Notificaciones', icon: 'bell' },
   { href: '/bookmarks', label: 'Guardados', icon: 'bookmark' },
   { href: '/profile', label: 'Perfil', icon: 'user' },
@@ -35,6 +36,15 @@ function NavIcon({ name }: { name: NavIconName }) {
         <path d="M3 10.5L12 3l9 7.5" />
         <path d="M5 9.5V21h14V9.5" />
         <path d="M9 21v-6h6v6" />
+      </svg>
+    )
+  }
+
+  if (name === 'search') {
+    return (
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M21 21l-4.35-4.35" />
       </svg>
     )
   }
@@ -218,16 +228,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur-md lg:hidden">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Abrir menú"
-          className="rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-        >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+        <div className="flex flex-1 justify-start">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Abrir menú"
+            className="rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
 
         <Link href="/" className="flex items-center gap-2 text-lg font-black tracking-tight">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs text-accent-foreground">
@@ -236,18 +254,28 @@ export default function AppShell({ children }: { children: ReactNode }) {
           Nidus
         </Link>
 
-        <Link
-          href="/notifications"
-          aria-label="Notificaciones"
-          className="relative rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-        >
-          <NavIcon name="bell" />
-          {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-foreground">
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
-        </Link>
+        <div className="flex flex-1 items-center justify-end gap-1">
+          <Link
+            href="/search"
+            aria-label="Buscar"
+            className="rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <NavIcon name="search" />
+          </Link>
+
+          <Link
+            href="/notifications"
+            aria-label="Notificaciones"
+            className="relative rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <NavIcon name="bell" />
+            {unread > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-foreground">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+        </div>
       </header>
 
       {open && (
