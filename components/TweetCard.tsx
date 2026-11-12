@@ -61,12 +61,12 @@ export default function TweetCard({
     (tweet.bookmarks?.some((bookmark) => bookmark.user_id === currentUserId) ?? false)
 
   return (
-    <article className="p-4 border-b border-zinc-800 hover:bg-zinc-950/50 transition">
+    <article className="p-4 border-b border-border hover:bg-muted/40 transition">
       <div className="flex space-x-3">
         {username ? (
           <Link
             href={`/profile/${username}`}
-            className="w-10 h-10 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-zinc-300 overflow-hidden hover:opacity-80 transition"
+            className="w-10 h-10 shrink-0 rounded-full bg-muted flex items-center justify-center font-bold text-muted-foreground overflow-hidden hover:opacity-80 transition"
             aria-label={`Ver perfil de ${username}`}
           >
             {author?.avatar_url ? (
@@ -81,7 +81,7 @@ export default function TweetCard({
             )}
           </Link>
         ) : (
-          <div className="w-10 h-10 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-zinc-300">
+          <div className="w-10 h-10 shrink-0 rounded-full bg-muted flex items-center justify-center font-bold text-muted-foreground">
             {initial}
           </div>
         )}
@@ -98,14 +98,14 @@ export default function TweetCard({
             ) : (
               <span className="font-bold">Usuario</span>
             )}
-            {username && <span className="text-zinc-500 text-sm">@{username}</span>}
-            <span className="text-zinc-600 text-sm">·</span>
-            <span className="text-zinc-500 text-sm">{formatDate(tweet.created_at)}</span>
+            {username && <span className="text-muted-foreground text-sm">@{username}</span>}
+            <span className="text-muted-foreground text-sm">·</span>
+            <span className="text-muted-foreground text-sm">{formatDate(tweet.created_at)}</span>
           </div>
 
-          <p className="mt-1 text-zinc-200 whitespace-pre-line break-words">{tweet.content}</p>
+          <p className="mt-1 text-foreground whitespace-pre-line break-words">{tweet.content}</p>
 
-          <div className="flex space-x-8 mt-3 text-zinc-500 text-sm">
+          <div className="flex space-x-8 mt-3 text-muted-foreground text-sm">
             <button
               type="button"
               onClick={
@@ -114,7 +114,7 @@ export default function TweetCard({
               disabled={!onToggleRetweet}
               className={`flex items-center space-x-2 transition ${
                 isRetweeted ? 'text-green-500 font-bold' : 'hover:text-green-500'
-              } disabled:hover:text-zinc-500 disabled:cursor-default`}
+              } disabled:hover:text-muted-foreground disabled:cursor-default`}
               aria-label={isRetweeted ? 'Quitar retweet' : 'Retweetear'}
             >
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -129,7 +129,7 @@ export default function TweetCard({
               disabled={!onToggleLike}
               className={`flex items-center space-x-2 transition ${
                 isLiked ? 'text-pink-600 font-bold' : 'hover:text-pink-600'
-              } disabled:hover:text-zinc-500 disabled:cursor-default`}
+              } disabled:hover:text-muted-foreground disabled:cursor-default`}
               aria-label={isLiked ? 'Quitar me gusta' : 'Dar me gusta'}
             >
               <svg
@@ -152,7 +152,7 @@ export default function TweetCard({
               disabled={!onToggleBookmark}
               className={`flex items-center space-x-2 transition ${
                 bookmarked ? 'text-blue-400' : 'hover:text-blue-400'
-              } disabled:hover:text-zinc-500 disabled:cursor-default`}
+              } disabled:hover:text-muted-foreground disabled:cursor-default`}
               aria-label={bookmarked ? 'Quitar de guardados' : 'Guardar tweet'}
             >
               <svg

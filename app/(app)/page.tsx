@@ -1,0 +1,276 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase'
+import { useRouter } from 'next/navigation'
+import type { User } from '@supabase/supabase-js'
+import TweetCard, { type TweetData } from '@/components/TweetCard'
+import TweetSkeleton from '@/components/TweetSkeleton'
+
+type FeedScope = 'all' | 'following'
+
+export default function Home() {
+  const [tweets, setTweets] = useState<TweetData[]>([])
+  const [content, setContent] = useState('')
+  const [user, setUser] = useState<User | null>(null)
+  const [feed, setFeed] = useState<FeedScope>('all')
+  const [loading, setLoading] = useState(true)
+  const [posting, setPosting] = useState(false)
+
+  const router = useRouter()
+  const supabase = createClient()
+
+  const fetchTweets = async (scope: FeedScope, currentUserId?: string) => {
+    let query = supabase
+      .from('tweets')
+      .select(`
+        id,
+        content,
+        created_at,
+        user_id,
+        profiles:user_id (
+          username,
+          display_name,
+          avatar_url
+        ),
+        likes (
+          user_id
+        ),
+        retweets (
+          user_id
+        ),
+        bookmarks (
+          user_id
+        )
+      `)
+      .order('created_at', { ascending: false })
+
+    if (scope === 'following' && currentUserId) {
+      const { data: followingRows } = await supabase
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', currentUserId)
+
+      const authorIds = [currentUserId, ...(followingRows ?? []).map((row) => row.following_id)]
+      query = query.in('user_id', authorIds)
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+      console.error('Error al obtener tweets:', error)
+      setTweets([])
+    } else if (data) {
+      setTweets(data as unknown as TweetData[])
+    }
+  }
+
+  useEffect(() => {
+    const checkUserAndFetchTweets = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        router.push('/login')
+        return
+      }
+      setUser(user)
+      await fetchTweets(feed, user.id)
+      setLoading(false)
+    }
+
+    checkUserAndFetchTweets()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feed])
+
+  const patchTweet = (tweetId: string, patch: (tweet: TweetData) => TweetData) => {
+    setTweets((current) => current.map((tweet) => (tweet.id === tweetId ? patch(tweet) : tweet)))
+  }
+
+  const toggleLikeState = (tweetId: string, userId: string, active: boolean) => {
+    patchTweet(tweetId, (tweet) => ({
+      ...tweet,
+      likes: active
+        ? [...(tweet.likes ?? []), { user_id: userId }]
+        : (tweet.likes ?? []).filter((like) => like.user_id !== userId),
+    }))
+  }
+
+  const toggleRetweetState = (tweetId: string, userId: string, active: boolean) => {
+    patchTweet(tweetId, (tweet) => ({
+      ...tweet,
+      retweets: active
+        ? [...(tweet.retweets ?? []), { user_id: userId }]
+        : (tweet.retweets ?? []).filter((retweet) => retweet.user_id !== userId),
+    }))
+  }
+
+  const toggleBookmarkState = (tweetId: string, userId: string, active: boolean) => {
+    patchTweet(tweetId, (tweet) => ({
+      ...tweet,
+      bookmarks: active
+        ? [...(tweet.bookmarks ?? []), { user_id: userId }]
+        : (tweet.bookmarks ?? []).filter((bookmark) => bookmark.user_id !== userId),
+    }))
+  }
+
+  const handlePostTweet = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!content.trim() || !user || posting) return
+
+    setPosting(true)
+    const { error } = await supabase.from('tweets').insert([
+      {
+        user_id: user.id,
+        content: content.trim(),
+      },
+    ])
+    setPosting(false)
+
+    if (error) {
+      alert('Error al publicar el tweet: ' + error.message)
+    } else {
+      setContent('')
+      fetchTweets(feed, user.id)
+    }
+  }
+
+  const handleToggleLike = async (tweetId: string, isLiked: boolean) => {
+    if (!user) return
+    const next = !isLiked
+    toggleLikeState(tweetId, user.id, next)
+
+    const { error } = next
+      ? await supabase.from('likes').insert([{ tweet_id: tweetId, user_id: user.id }])
+      : await supabase
+          .from('likes')
+          .delete()
+          .eq('tweet_id', tweetId)
+          .eq('user_id', user.id)
+
+    if (error) toggleLikeState(tweetId, user.id, isLiked)
+  }
+
+  const handleToggleRetweet = async (tweetId: string, isRetweeted: boolean) => {
+    if (!user) return
+    const next = !isRetweeted
+    toggleRetweetState(tweetId, user.id, next)
+
+    const { error } = next
+      ? await supabase.from('retweets').insert([{ tweet_id: tweetId, user_id: user.id }])
+      : await supabase
+          .from('retweets')
+          .delete()
+          .eq('tweet_id', tweetId)
+          .eq('user_id', user.id)
+
+    if (error) toggleRetweetState(tweetId, user.id, isRetweeted)
+  }
+
+  const handleToggleBookmark = async (tweetId: string, isBookmarked: boolean) => {
+    if (!user) return
+    const next = !isBookmarked
+    toggleBookmarkState(tweetId, user.id, next)
+
+    const { error } = next
+      ? await supabase.from('bookmarks').insert([{ tweet_id: tweetId, user_id: user.id }])
+      : await supabase
+          .from('bookmarks')
+          .delete()
+          .eq('tweet_id', tweetId)
+          .eq('user_id', user.id)
+
+    if (error) toggleBookmarkState(tweetId, user.id, isBookmarked)
+  }
+
+  if (loading) {
+    return (
+      <div>
+        <header className="sticky top-14 z-10 border-b border-border bg-background/85 p-4 backdrop-blur-md lg:top-0">
+          <h1 className="text-xl font-bold">Inicio</h1>
+        </header>
+        {[0, 1, 2, 3].map((key) => (
+          <TweetSkeleton key={key} />
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <header className="sticky top-14 z-10 border-b border-border bg-background/85 p-4 backdrop-blur-md lg:top-0">
+        <h1 className="text-xl font-bold">Inicio</h1>
+      </header>
+
+      <div className="flex border-b border-border">
+        <button
+          type="button"
+          onClick={() => setFeed('all')}
+          className={`flex-1 py-3 text-sm font-semibold transition hover:bg-muted ${
+            feed === 'all'
+              ? 'border-b-2 border-accent text-foreground'
+              : 'text-muted-foreground'
+          }`}
+        >
+          Para ti
+        </button>
+        <button
+          type="button"
+          onClick={() => setFeed('following')}
+          className={`flex-1 py-3 text-sm font-semibold transition hover:bg-muted ${
+            feed === 'following'
+              ? 'border-b-2 border-accent text-foreground'
+              : 'text-muted-foreground'
+          }`}
+        >
+          Siguiendo
+        </button>
+      </div>
+
+      <div className="border-b border-border p-4">
+        <form onSubmit={handlePostTweet}>
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="¿Qué está pasando?"
+            maxLength={280}
+            className="min-h-[100px] w-full resize-none border-none bg-transparent text-lg text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+          <div className="flex items-center justify-between border-t border-border pt-2">
+            <span className="text-xs text-muted-foreground">
+              {280 - content.length} caracteres restantes
+            </span>
+            <button
+              type="submit"
+              disabled={!content.trim() || posting}
+              className="rounded-full bg-accent px-5 py-2 font-bold text-accent-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {posting ? 'Publicando...' : 'Publicar'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div>
+        {tweets.length === 0 ? (
+          <p className="p-8 text-center text-muted-foreground">
+            {feed === 'following'
+              ? 'Aún no sigues a nadie. Busca perfiles desde sus tweets o abre un perfil y pulsa Seguir.'
+              : 'Aún no hay publicaciones.'}
+          </p>
+        ) : (
+          tweets.map((tweet) => (
+            <TweetCard
+              key={tweet.id}
+              tweet={tweet}
+              currentUserId={user?.id}
+              onToggleLike={handleToggleLike}
+              onToggleRetweet={handleToggleRetweet}
+              onToggleBookmark={handleToggleBookmark}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
