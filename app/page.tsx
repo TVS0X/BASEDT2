@@ -14,6 +14,7 @@ export default function Home() {
   const [content, setContent] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [feed, setFeed] = useState<FeedScope>('all')
+  const [unread, setUnread] = useState(0)
   const [loading, setLoading] = useState(true)
 
   const router = useRouter()
@@ -36,6 +37,9 @@ export default function Home() {
           user_id
         ),
         retweets (
+          user_id
+        ),
+        bookmarks (
           user_id
         )
       `)
@@ -73,6 +77,14 @@ export default function Home() {
       }
       setUser(user)
       await fetchTweets(feed, user.id)
+
+      const { count } = await supabase
+        .from('notifications')
+        .select('*', { count: 'exact', head: true })
+        .eq('recipient_id', user.id)
+        .eq('is_read', false)
+
+      setUnread(count ?? 0)
       setLoading(false)
     }
 
@@ -131,6 +143,22 @@ export default function Home() {
     fetchTweets(feed, user.id)
   }
 
+  const handleToggleBookmark = async (tweetId: string, isBookmarked: boolean) => {
+    if (!user) return
+
+    if (isBookmarked) {
+      await supabase
+        .from('bookmarks')
+        .delete()
+        .eq('tweet_id', tweetId)
+        .eq('user_id', user.id)
+    } else {
+      await supabase.from('bookmarks').insert([{ tweet_id: tweetId, user_id: user.id }])
+    }
+
+    fetchTweets(feed, user.id)
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     router.push('/login')
@@ -150,16 +178,45 @@ export default function Home() {
         {/* Encabezado con acceso al Perfil */}
         <header className="sticky top-0 z-10 bg-black/80 backdrop-blur-md border-b border-zinc-800 p-4 flex justify-between items-center">
           <h1 className="text-xl font-bold">Inicio</h1>
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2">
+            <Link
+              href="/bookmarks"
+              aria-label="Tweets guardados"
+              className="p-2 rounded-full text-zinc-300 hover:bg-zinc-800 hover:text-white transition"
+            >
+              <svg
+                className="w-5 h-5 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+              >
+                <path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" />
+              </svg>
+            </Link>
+
+            <Link
+              href="/notifications"
+              aria-label="Notificaciones"
+              className="relative p-2 rounded-full text-zinc-300 hover:bg-zinc-800 hover:text-white transition"
+            >
+              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
+              </svg>
+              {unread > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-500 text-[10px] font-bold flex items-center justify-center">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
+            </Link>
+
             <Link
               href="/profile"
-              className="text-xs border border-zinc-700 hover:bg-zinc-800 text-white font-semibold py-2 px-4 rounded-full transition"
+              className="text-xs border border-zinc-700 hover:bg-zinc-800 text-white font-semibold py-2 px-3 rounded-full transition"
             >
               Ver perfil
             </Link>
             <button
               onClick={handleSignOut}
-              className="text-xs bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-2 px-4 rounded-full transition"
+              className="text-xs bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-2 px-3 rounded-full transition"
             >
               Cerrar sesión
             </button>
@@ -229,6 +286,7 @@ export default function Home() {
                 currentUserId={user?.id}
                 onToggleLike={handleToggleLike}
                 onToggleRetweet={handleToggleRetweet}
+                onToggleBookmark={handleToggleBookmark}
               />
             ))
           )}

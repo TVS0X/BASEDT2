@@ -67,7 +67,8 @@ export default function ProfilePage() {
           avatar_url
         ),
         likes (user_id),
-        retweets (user_id)
+        retweets (user_id),
+        bookmarks (user_id)
       `
       )
       .eq('user_id', currentUserId)
@@ -198,6 +199,22 @@ export default function ProfilePage() {
         .eq('user_id', profile.id)
     } else {
       await supabase.from('retweets').insert([{ tweet_id: tweetId, user_id: profile.id }])
+    }
+
+    loadTweets(profile.id)
+  }
+
+  const handleToggleBookmark = async (tweetId: string, isBookmarked: boolean) => {
+    if (!profile) return
+
+    if (isBookmarked) {
+      await supabase
+        .from('bookmarks')
+        .delete()
+        .eq('tweet_id', tweetId)
+        .eq('user_id', profile.id)
+    } else {
+      await supabase.from('bookmarks').insert([{ tweet_id: tweetId, user_id: profile.id }])
     }
 
     loadTweets(profile.id)
@@ -436,6 +453,7 @@ export default function ProfilePage() {
                 currentUserId={profile?.id}
                 onToggleLike={handleToggleLike}
                 onToggleRetweet={handleToggleRetweet}
+                onToggleBookmark={handleToggleBookmark}
               />
             ))
           )}

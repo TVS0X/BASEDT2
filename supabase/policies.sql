@@ -862,6 +862,179 @@ insert into public.notification_types (code)
 values ('like'), ('retweet'), ('reply'), ('follow'), ('mention')
 on conflict (code) do nothing;
 
+create or replace function public.handle_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_type text;
+  v_recipient uuid;
+  v_actor uuid;
+  v_tweet uuid;
+  v_type_id int;
+  v_push_enabled boolean;
+begin
+  if tg_table_name = 'likes' then
+    v_type := 'like';
+    v_actor := new.user_id;
+    v_tweet := new.tweet_id;
+    select user_id into v_recipient from public.tweets where id = new.tweet_id;
+    select push_likes into v_push_enabled
+      from public.user_notification_preferences where user_id = v_recipient;
+  elsif tg_table_name = 'retweets' then
+    v_type := 'retweet';
+    v_actor := new.user_id;
+    v_tweet := new.tweet_id;
+    select user_id into v_recipient from public.tweets where id = new.tweet_id;
+    select push_retweets into v_push_enabled
+      from public.user_notification_preferences where user_id = v_recipient;
+  elsif tg_table_name = 'follows' then
+    v_type := 'follow';
+    v_actor := new.follower_id;
+    v_recipient := new.following_id;
+    select push_follows into v_push_enabled
+      from public.user_notification_preferences where user_id = v_recipient;
+  elsif tg_table_name = 'replies' then
+    v_type := 'reply';
+    v_actor := new.user_id;
+    v_tweet := new.tweet_id;
+    select user_id into v_recipient from public.tweets where id = new.tweet_id;
+    select push_replies into v_push_enabled
+      from public.user_notification_preferences where user_id = v_recipient;
+  elsif tg_table_name = 'tweet_mentions' then
+    v_type := 'mention';
+    v_recipient := new.mentioned_user_id;
+    v_tweet := new.tweet_id;
+    select user_id into v_actor from public.tweets where id = new.tweet_id;
+  end if;
+
+  if v_recipient is null or v_actor is null or v_recipient = v_actor then
+    return new;
+  end if;
+
+  if v_push_enabled is false then
+    return new;
+  end if;
+
+  select id into v_type_id from public.notification_types where code = v_type;
+
+  if v_type_id is null then
+    return new;
+  end if;
+
+  insert into public.notifications (recipient_id, actor_id, type_id, tweet_id)
+  values (v_recipient, v_actor, v_type_id, v_tweet);
+
+  return new;
+end;
+$$;
+
+create or replace function public.remove_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_type text;
+  v_recipient uuid;
+  v_actor uuid;
+  v_tweet uuid;
+begin
+  if tg_table_name = 'likes' then
+    v_type := 'like';
+    v_actor := old.user_id;
+    v_tweet := old.tweet_id;
+    select user_id into v_recipient from public.tweets where id = old.tweet_id;
+  elsif tg_table_name = 'retweets' then
+    v_type := 'retweet';
+    v_actor := old.user_id;
+    v_tweet := old.tweet_id;
+    select user_id into v_recipient from public.tweets where id = old.tweet_id;
+  elsif tg_table_name = 'follows' then
+    v_type := 'follow';
+    v_actor := old.follower_id;
+    v_recipient := old.following_id;
+  elsif tg_table_name = 'replies' then
+    v_type := 'reply';
+    v_actor := old.user_id;
+    v_tweet := old.tweet_id;
+    select user_id into v_recipient from public.tweets where id = old.tweet_id;
+  elsif tg_table_name = 'tweet_mentions' then
+    v_type := 'mention';
+    v_recipient := old.mentioned_user_id;
+    v_tweet := old.tweet_id;
+    select user_id into v_actor from public.tweets where id = old.tweet_id;
+  end if;
+
+  if v_recipient is null or v_actor is null then
+    return old;
+  end if;
+
+  delete from public.notifications n
+  using public.notification_types t
+  where n.type_id = t.id
+    and t.code = v_type
+    and n.actor_id = v_actor
+    and n.recipient_id = v_recipient
+    and n.tweet_id is not distinct from v_tweet;
+
+  return old;
+end;
+$$;
+
+drop trigger if exists notify_on_like on public.likes;
+create trigger notify_on_like
+  after insert on public.likes
+  for each row execute function public.handle_notification();
+
+drop trigger if exists unnotify_on_like on public.likes;
+create trigger unnotify_on_like
+  after delete on public.likes
+  for each row execute function public.remove_notification();
+
+drop trigger if exists notify_on_retweet on public.retweets;
+create trigger notify_on_retweet
+  after insert on public.retweets
+  for each row execute function public.handle_notification();
+
+drop trigger if exists unnotify_on_retweet on public.retweets;
+create trigger unnotify_on_retweet
+  after delete on public.retweets
+  for each row execute function public.remove_notification();
+
+drop trigger if exists notify_on_follow on public.follows;
+create trigger notify_on_follow
+  after insert on public.follows
+  for each row execute function public.handle_notification();
+
+drop trigger if exists unnotify_on_follow on public.follows;
+create trigger unnotify_on_follow
+  after delete on public.follows
+  for each row execute function public.remove_notification();
+
+drop trigger if exists notify_on_reply on public.replies;
+create trigger notify_on_reply
+  after insert on public.replies
+  for each row execute function public.handle_notification();
+
+drop trigger if exists unnotify_on_reply on public.replies;
+create trigger unnotify_on_reply
+  after delete on public.replies
+  for each row execute function public.remove_notification();
+
+drop trigger if exists notify_on_mention on public.tweet_mentions;
+create trigger notify_on_mention
+  after insert on public.tweet_mentions
+  for each row execute function public.handle_notification();
+
+drop trigger if exists unnotify_on_mention on public.tweet_mentions;
+create trigger unnotify_on_mention
+  after delete on public.tweet_mentions
+  for each row execute function public.remove_notification();
+
 -- =============================================================================
 -- FIN
 -- =============================================================================

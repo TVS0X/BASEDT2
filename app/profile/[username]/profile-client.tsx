@@ -49,7 +49,8 @@ export default function PublicProfilePage({ username }: { username: string }) {
           avatar_url
         ),
         likes (user_id),
-        retweets (user_id)
+        retweets (user_id),
+        bookmarks (user_id)
       `
       )
       .eq('user_id', profileId)
@@ -180,6 +181,22 @@ export default function PublicProfilePage({ username }: { username: string }) {
         .eq('user_id', currentUserId)
     } else {
       await supabase.from('retweets').insert([{ tweet_id: tweetId, user_id: currentUserId }])
+    }
+
+    if (profile) loadTweets(profile.id)
+  }
+
+  const handleToggleBookmark = async (tweetId: string, isBookmarked: boolean) => {
+    if (!currentUserId) return
+
+    if (isBookmarked) {
+      await supabase
+        .from('bookmarks')
+        .delete()
+        .eq('tweet_id', tweetId)
+        .eq('user_id', currentUserId)
+    } else {
+      await supabase.from('bookmarks').insert([{ tweet_id: tweetId, user_id: currentUserId }])
     }
 
     if (profile) loadTweets(profile.id)
@@ -344,6 +361,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
                 currentUserId={currentUserId}
                 onToggleLike={handleToggleLike}
                 onToggleRetweet={handleToggleRetweet}
+                onToggleBookmark={handleToggleBookmark}
               />
             ))
           )}
