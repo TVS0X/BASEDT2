@@ -1,0 +1,143 @@
+'use client'
+
+import Link from 'next/link'
+
+export interface TweetAuthor {
+  username: string
+  display_name: string
+  avatar_url: string | null
+}
+
+export interface TweetData {
+  id: string
+  content: string
+  created_at: string
+  user_id: string
+  // Supabase puede devolver el join como objeto o como array según la relación.
+  profiles?: TweetAuthor | TweetAuthor[] | null
+  likes?: { user_id: string }[] | null
+  retweets?: { user_id: string }[] | null
+}
+
+interface TweetCardProps {
+  tweet: TweetData
+  currentUserId?: string
+  onToggleLike?: (tweetId: string, isLiked: boolean) => void
+  onToggleRetweet?: (tweetId: string, isRetweeted: boolean) => void
+}
+
+function getAuthor(tweet: TweetData): TweetAuthor | null {
+  if (Array.isArray(tweet.profiles)) return tweet.profiles[0] ?? null
+  return tweet.profiles ?? null
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('es', {
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
+export default function TweetCard({
+  tweet,
+  currentUserId,
+  onToggleLike,
+  onToggleRetweet,
+}: TweetCardProps) {
+  const author = getAuthor(tweet)
+  const username = author?.username ?? ''
+  const initial = (username || 'U')[0].toUpperCase()
+
+  const isLiked = tweet.likes?.some((like) => like.user_id === currentUserId) ?? false
+  const isRetweeted =
+    tweet.retweets?.some((retweet) => retweet.user_id === currentUserId) ?? false
+
+  return (
+    <article className="p-4 border-b border-zinc-800 hover:bg-zinc-950/50 transition">
+      <div className="flex space-x-3">
+        {username ? (
+          <Link
+            href={`/profile/${username}`}
+            className="w-10 h-10 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-zinc-300 overflow-hidden hover:opacity-80 transition"
+            aria-label={`Ver perfil de ${username}`}
+          >
+            {author?.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={author.avatar_url}
+                alt={author.display_name || username}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initial
+            )}
+          </Link>
+        ) : (
+          <div className="w-10 h-10 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-zinc-300">
+            {initial}
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center space-x-2 flex-wrap">
+            {username ? (
+              <Link
+                href={`/profile/${username}`}
+                className="font-bold hover:underline truncate"
+              >
+                {author?.display_name || username}
+              </Link>
+            ) : (
+              <span className="font-bold">Usuario</span>
+            )}
+            {username && <span className="text-zinc-500 text-sm">@{username}</span>}
+            <span className="text-zinc-600 text-sm">·</span>
+            <span className="text-zinc-500 text-sm">{formatDate(tweet.created_at)}</span>
+          </div>
+
+          <p className="mt-1 text-zinc-200 whitespace-pre-line break-words">{tweet.content}</p>
+
+          <div className="flex space-x-8 mt-3 text-zinc-500 text-sm">
+            <button
+              type="button"
+              onClick={
+                onToggleRetweet ? () => onToggleRetweet(tweet.id, isRetweeted) : undefined
+              }
+              disabled={!onToggleRetweet}
+              className={`flex items-center space-x-2 transition ${
+                isRetweeted ? 'text-green-500 font-bold' : 'hover:text-green-500'
+              } disabled:hover:text-zinc-500 disabled:cursor-default`}
+              aria-label={isRetweeted ? 'Quitar retweet' : 'Retweetear'}
+            >
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M4.5 3.88l4.4 4.4-1.41 1.41L4.5 6.71V17h11v2H3.5V5.88l-1.09 1.09L1 5.56l3.5-3.68zM19.5 20.12l-4.4-4.4 1.41-1.41 2.99 2.99V7h-11V5h13v11.12l1.09-1.09 1.41 1.41-3.5 3.68z" />
+              </svg>
+              <span>{tweet.retweets?.length || 0}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleLike ? () => onToggleLike(tweet.id, isLiked) : undefined}
+              disabled={!onToggleLike}
+              className={`flex items-center space-x-2 transition ${
+                isLiked ? 'text-pink-600 font-bold' : 'hover:text-pink-600'
+              } disabled:hover:text-zinc-500 disabled:cursor-default`}
+              aria-label={isLiked ? 'Quitar me gusta' : 'Dar me gusta'}
+            >
+              <svg
+                className={`w-4 h-4 ${
+                  isLiked ? 'fill-current text-pink-600' : 'fill-none stroke-current'
+                }`}
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+              >
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+              <span>{tweet.likes?.length || 0}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}
