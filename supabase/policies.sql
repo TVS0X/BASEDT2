@@ -1083,3 +1083,40 @@ create policy "storage_owner_delete" on storage.objects
     bucket_id in ('avatars', 'headers', 'tweets')
     and auth.uid()::text = (storage.foldername(name))[1]
   );
+
+-- =============================================================================
+-- 16. REPLIES
+-- =============================================================================
+
+alter table public.replies enable row level security;
+
+drop policy if exists "replies_select_all" on public.replies;
+create policy "replies_select_all" on public.replies
+  for select
+  using (true);
+
+drop policy if exists "replies_insert_own" on public.replies;
+create policy "replies_insert_own" on public.replies
+  for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "replies_delete_own" on public.replies;
+create policy "replies_delete_own" on public.replies
+  for delete
+  using (auth.uid() = user_id);
+
+-- =============================================================================
+-- 17. TWEET VIEWS
+-- =============================================================================
+
+alter table public.tweet_views enable row level security;
+
+drop policy if exists "tweet_views_select_all" on public.tweet_views;
+create policy "tweet_views_select_all" on public.tweet_views
+  for select
+  using (true);
+
+drop policy if exists "tweet_views_insert_auth" on public.tweet_views;
+create policy "tweet_views_insert_auth" on public.tweet_views
+  for insert
+  with check (auth.uid() is not null);

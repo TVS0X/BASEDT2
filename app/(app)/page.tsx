@@ -36,7 +36,9 @@ export default function Home() {
         likes (user_id),
         retweets (user_id),
         bookmarks (user_id),
-        tweet_media (id, media_url, media_type, alt_text)
+        tweet_media (id, media_url, media_type, alt_text),
+          replies(count),
+          tweet_views(count)
       `
 
     let authorIds: string[] | null = null

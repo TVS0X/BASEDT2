@@ -161,12 +161,9 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
             bookmarks (
           user_id
         ),
-        tweet_media (
-          id,
-          media_url,
-          media_type,
-          alt_text
-        )
+        tweet_media (id, media_url, media_type, alt_text),
+          replies(count),
+          tweet_views(count)
           `
           )
           .ilike('content', `%${term}%`)

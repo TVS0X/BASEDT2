@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect } from 'react'
+import { createClient } from '@/lib/supabase'
 
 export interface TweetAuthor {
   username: string
@@ -25,6 +27,8 @@ export interface TweetData {
   retweets?: { user_id: string }[] | null
   bookmarks?: { user_id: string }[] | null
   tweet_media?: TweetMedia[] | null
+  replies?: { count: number }[] | { count: number } | null
+  tweet_views?: { count: number }[] | { count: number } | null
   reposted_by?: {
     username: string
     display_name: string
@@ -93,6 +97,12 @@ function TweetText({ content }: { content: string }) {
   )
 }
 
+function getCount(value: TweetData['replies']): number {
+  if (!value) return 0
+  if (Array.isArray(value)) return value[0]?.count ?? 0
+  return value.count ?? 0
+}
+
 export default function TweetCard({
   tweet,
   currentUserId,
@@ -109,8 +119,18 @@ export default function TweetCard({
   const isRetweeted =
     tweet.retweets?.some((retweet) => retweet.user_id === currentUserId) ?? false
   const bookmarked =
-    isBookmarked ??
-    (tweet.bookmarks?.some((bookmark) => bookmark.user_id === currentUserId) ?? false)
+    isBookmarked ?? tweet.bookmarks?.some((bookmark) => bookmark.user_id === currentUserId) ?? false
+  const replyCount = getCount(tweet.replies)
+  const viewCount = getCount(tweet.tweet_views)
+
+  useEffect(() => {
+    if (!currentUserId) return
+    const key = `viewed:${tweet.id}`
+    if (sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+    const supabase = createClient()
+    void supabase.from('tweet_views').insert([{ tweet_id: tweet.id }])
+  }, [tweet.id, currentUserId])
 
   return (
     <article className="p-4 border-b border-border hover:bg-muted/40 transition">
@@ -149,10 +169,7 @@ export default function TweetCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center space-x-2 flex-wrap">
             {username ? (
-              <Link
-                href={`/profile/${username}`}
-                className="font-bold hover:underline truncate"
-              >
+              <Link href={`/profile/${username}`} className="font-bold hover:underline truncate">
                 {author?.display_name || username}
               </Link>
             ) : (
@@ -160,10 +177,14 @@ export default function TweetCard({
             )}
             {username && <span className="text-muted-foreground text-sm">@{username}</span>}
             <span className="text-muted-foreground text-sm">·</span>
-            <span className="text-muted-foreground text-sm">{formatDate(tweet.created_at)}</span>
+            <Link href={`/tweet/${tweet.id}`} className="text-muted-foreground text-sm hover:underline">
+              {formatDate(tweet.created_at)}
+            </Link>
           </div>
 
-          <TweetText content={tweet.content} />
+          <Link href={`/tweet/${tweet.id}`} className="block">
+            <TweetText content={tweet.content} />
+          </Link>
 
           {tweet.tweet_media && tweet.tweet_media.length > 0 && (
             <div className="mt-3 overflow-hidden rounded-2xl border border-border">
@@ -189,12 +210,21 @@ export default function TweetCard({
             </div>
           )}
 
-          <div className="flex space-x-8 mt-3 text-muted-foreground text-sm">
+          <div className="flex items-center gap-5 mt-3 text-muted-foreground text-sm">
+            <Link
+              href={`/tweet/${tweet.id}`}
+              className="flex items-center space-x-2 hover:text-accent transition"
+              aria-label="Responder"
+            >
+              <svg className="w-4 h-4 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+              {replyCount > 0 && <span>{replyCount}</span>}
+            </Link>
+
             <button
               type="button"
-              onClick={
-                onToggleRetweet ? () => onToggleRetweet(tweet.id, isRetweeted) : undefined
-              }
+              onClick={onToggleRetweet ? () => onToggleRetweet(tweet.id, isRetweeted) : undefined}
               disabled={!onToggleRetweet}
               className={`flex items-center space-x-2 transition ${
                 isRetweeted ? 'text-green-500 font-bold' : 'hover:text-green-500'
@@ -204,7 +234,7 @@ export default function TweetCard({
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                 <path d="M4.5 3.88l4.4 4.4-1.41 1.41L4.5 6.71V17h11v2H3.5V5.88l-1.09 1.09L1 5.56l3.5-3.68zM19.5 20.12l-4.4-4.4 1.41-1.41 2.99 2.99V7h-11V5h13v11.12l1.09-1.09 1.41 1.41-3.5 3.68z" />
               </svg>
-              <span>{tweet.retweets?.length || 0}</span>
+              {tweet.retweets && tweet.retweets.length > 0 && <span>{tweet.retweets.length}</span>}
             </button>
 
             <button
@@ -217,22 +247,26 @@ export default function TweetCard({
               aria-label={isLiked ? 'Quitar me gusta' : 'Dar me gusta'}
             >
               <svg
-                className={`w-4 h-4 ${
-                  isLiked ? 'fill-current text-pink-600' : 'fill-none stroke-current'
-                }`}
+                className={`w-4 h-4 ${isLiked ? 'fill-current text-pink-600' : 'fill-none stroke-current'}`}
                 viewBox="0 0 24 24"
                 strokeWidth="2"
               >
                 <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
               </svg>
-              <span>{tweet.likes?.length || 0}</span>
+              {tweet.likes && tweet.likes.length > 0 && <span>{tweet.likes.length}</span>}
             </button>
+
+            <span className="flex items-center space-x-2" aria-label="Vistas">
+              <svg className="w-4 h-4 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
+                <circle cx="12" cy="12" r="2.5" />
+              </svg>
+              {viewCount > 0 && <span>{viewCount}</span>}
+            </span>
 
             <button
               type="button"
-              onClick={
-                onToggleBookmark ? () => onToggleBookmark(tweet.id, bookmarked) : undefined
-              }
+              onClick={onToggleBookmark ? () => onToggleBookmark(tweet.id, bookmarked) : undefined}
               disabled={!onToggleBookmark}
               className={`flex items-center space-x-2 transition ${
                 bookmarked ? 'text-blue-400' : 'hover:text-blue-400'

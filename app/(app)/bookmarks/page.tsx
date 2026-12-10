@@ -43,12 +43,9 @@ export default function BookmarksPage() {
           ),
           likes (user_id),
           retweets (user_id),
-          tweet_media (
-            id,
-            media_url,
-            media_type,
-            alt_text
-          )
+          tweet_media (id, media_url, media_type, alt_text),
+          replies(count),
+          tweet_views(count)
         )
       `
       )
