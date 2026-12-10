@@ -1038,3 +1038,48 @@ create trigger unnotify_on_mention
 -- =============================================================================
 -- FIN
 -- =============================================================================
+
+-- =============================================================================
+-- 15. STORAGE (avatares, portadas y media de tweets)
+-- =============================================================================
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('headers', 'headers', true)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('tweets', 'tweets', true)
+on conflict (id) do nothing;
+
+drop policy if exists "storage_public_read" on storage.objects;
+create policy "storage_public_read" on storage.objects
+  for select
+  using (bucket_id in ('avatars', 'headers', 'tweets'));
+
+drop policy if exists "storage_owner_insert" on storage.objects;
+create policy "storage_owner_insert" on storage.objects
+  for insert
+  with check (
+    bucket_id in ('avatars', 'headers', 'tweets')
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "storage_owner_update" on storage.objects;
+create policy "storage_owner_update" on storage.objects
+  for update
+  using (
+    bucket_id in ('avatars', 'headers', 'tweets')
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "storage_owner_delete" on storage.objects;
+create policy "storage_owner_delete" on storage.objects
+  for delete
+  using (
+    bucket_id in ('avatars', 'headers', 'tweets')
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );

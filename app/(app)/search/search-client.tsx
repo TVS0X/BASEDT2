@@ -158,7 +158,15 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
             ),
             likes (user_id),
             retweets (user_id),
-            bookmarks (user_id)
+            bookmarks (
+          user_id
+        ),
+        tweet_media (
+          id,
+          media_url,
+          media_type,
+          alt_text
+        )
           `
           )
           .ilike('content', `%${term}%`)

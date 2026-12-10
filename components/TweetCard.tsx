@@ -8,16 +8,23 @@ export interface TweetAuthor {
   avatar_url: string | null
 }
 
+export interface TweetMedia {
+  id: string
+  media_url: string
+  media_type: string
+  alt_text: string | null
+}
+
 export interface TweetData {
   id: string
   content: string
   created_at: string
   user_id: string
-  // Supabase puede devolver el join como objeto o como array según la relación.
   profiles?: TweetAuthor | TweetAuthor[] | null
   likes?: { user_id: string }[] | null
   retweets?: { user_id: string }[] | null
   bookmarks?: { user_id: string }[] | null
+  tweet_media?: TweetMedia[] | null
 }
 
 interface TweetCardProps {
@@ -144,6 +151,30 @@ export default function TweetCard({
           </div>
 
           <TweetText content={tweet.content} />
+
+          {tweet.tweet_media && tweet.tweet_media.length > 0 && (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-border">
+              {tweet.tweet_media.map((media) =>
+                media.media_type === 'video' ? (
+                  <video
+                    key={media.id}
+                    src={media.media_url}
+                    controls
+                    className="max-h-96 w-full bg-black"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={media.id}
+                    src={media.media_url}
+                    alt={media.alt_text ?? 'Imagen del tweet'}
+                    className="max-h-96 w-full object-cover"
+                    loading="lazy"
+                  />
+                )
+              )}
+            </div>
+          )}
 
           <div className="flex space-x-8 mt-3 text-muted-foreground text-sm">
             <button

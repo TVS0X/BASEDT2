@@ -29,6 +29,8 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [uploadingHeader, setUploadingHeader] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
   const [displayName, setDisplayName] = useState('')
@@ -68,7 +70,15 @@ export default function ProfilePage() {
         ),
         likes (user_id),
         retweets (user_id),
-        bookmarks (user_id)
+        bookmarks (
+          user_id
+        ),
+        tweet_media (
+          id,
+          media_url,
+          media_type,
+          alt_text
+        )
       `
       )
       .eq('user_id', currentUserId)
@@ -138,6 +148,35 @@ export default function ProfilePage() {
     if (profile) fillForm(profile)
     setErrorMessage('')
     setIsEditing(false)
+  }
+
+  const uploadImage = async (
+    file: File,
+    bucket: 'avatars' | 'headers',
+    onStart: (value: boolean) => void
+  ) => {
+    if (!profile) return
+
+    onStart(true)
+    setErrorMessage('')
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const path = `${profile.id}/${Date.now()}.${ext}`
+    const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, {
+      upsert: true,
+      cacheControl: '3600',
+    })
+
+    if (uploadError) {
+      setErrorMessage('No se pudo subir la imagen: ' + uploadError.message)
+      onStart(false)
+      return
+    }
+
+    const { data } = supabase.storage.from(bucket).getPublicUrl(path)
+    if (bucket === 'avatars') setAvatarUrl(data.publicUrl)
+    if (bucket === 'headers') setHeaderUrl(data.publicUrl)
+    onStart(false)
   }
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -360,24 +399,60 @@ export default function ProfilePage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs text-muted-foreground">URL del avatar</label>
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-lg border border-border bg-muted p-2 text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
-                />
+                <label className="text-xs text-muted-foreground">Foto de perfil</label>
+                <div className="mt-1 flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+                    {avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        {(profile?.username?.[0] ?? 'U').toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm font-semibold transition hover:bg-muted">
+                    {uploadingAvatar ? 'Subiendo...' : 'Subir foto'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingAvatar}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) uploadImage(file, 'avatars', setUploadingAvatar)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">URL de la portada</label>
-                <input
-                  type="url"
-                  value={headerUrl}
-                  onChange={(e) => setHeaderUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-lg border border-border bg-muted p-2 text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
-                />
+                <label className="text-xs text-muted-foreground">Foto de portada</label>
+                <div className="mt-1 flex items-center gap-3">
+                  <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                    {headerUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={headerUrl} alt="Portada" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Sin foto</span>
+                    )}
+                  </div>
+                  <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm font-semibold transition hover:bg-muted">
+                    {uploadingHeader ? 'Subiendo...' : 'Subir portada'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingHeader}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) uploadImage(file, 'headers', setUploadingHeader)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
                 <label className="text-xs text-muted-foreground">Ubicación</label>
@@ -467,14 +542,20 @@ export default function ProfilePage() {
             </div>
 
             <div className="mt-3 flex space-x-5 text-sm">
-              <span>
+              <Link
+                href={`/profile/${profile?.username ?? ''}/connections?type=following`}
+                className="hover:underline"
+              >
                 <strong className="text-foreground">{following}</strong>{' '}
                 <span className="text-muted-foreground">Siguiendo</span>
-              </span>
-              <span>
+              </Link>
+              <Link
+                href={`/profile/${profile?.username ?? ''}/connections?type=followers`}
+                className="hover:underline"
+              >
                 <strong className="text-foreground">{followers}</strong>{' '}
                 <span className="text-muted-foreground">Seguidores</span>
-              </span>
+              </Link>
             </div>
           </div>
         )}

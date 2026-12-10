@@ -100,7 +100,15 @@ export default function PublicProfilePage({ username }: { username: string }) {
           ),
           likes (user_id),
           retweets (user_id),
-          bookmarks (user_id)
+          bookmarks (
+          user_id
+        ),
+        tweet_media (
+          id,
+          media_url,
+          media_type,
+          alt_text
+        )
         `
         )
         .eq('user_id', data.id)
@@ -362,14 +370,20 @@ export default function PublicProfilePage({ username }: { username: string }) {
           </div>
 
           <div className="mt-3 flex space-x-5 text-sm">
-            <span>
+            <Link
+              href={`/profile/${profile.username}/connections?type=following`}
+              className="hover:underline"
+            >
               <strong className="text-foreground">{following}</strong>{' '}
               <span className="text-muted-foreground">Siguiendo</span>
-            </span>
-            <span>
+            </Link>
+            <Link
+              href={`/profile/${profile.username}/connections?type=followers`}
+              className="hover:underline"
+            >
               <strong className="text-foreground">{followers}</strong>{' '}
               <span className="text-muted-foreground">Seguidores</span>
-            </span>
+            </Link>
           </div>
         </div>
       </div>

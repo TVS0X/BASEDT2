@@ -16,6 +16,8 @@ export default function Home() {
   const [feed, setFeed] = useState<FeedScope>('all')
   const [loading, setLoading] = useState(true)
   const [posting, setPosting] = useState(false)
+  const [mediaFile, setMediaFile] = useState<File | null>(null)
+  const [mediaPreview, setMediaPreview] = useState('')
 
   const router = useRouter()
   const supabase = createClient()
@@ -41,6 +43,12 @@ export default function Home() {
         ),
         bookmarks (
           user_id
+        ),
+        tweet_media (
+          id,
+          media_url,
+          media_type,
+          alt_text
         )
       `)
       .order('created_at', { ascending: false })
@@ -114,9 +122,49 @@ export default function Home() {
     }))
   }
 
+  const handleMediaChange = async (file: File | null) => {
+    if (!file) return
+
+    if (file.type.startsWith('video/')) {
+      const url = URL.createObjectURL(file)
+      const duration = await new Promise<number>((resolve) => {
+        const video = document.createElement('video')
+        video.preload = 'metadata'
+        video.onloadedmetadata = () => {
+          URL.revokeObjectURL(url)
+          resolve(video.duration)
+        }
+        video.onerror = () => {
+          URL.revokeObjectURL(url)
+          resolve(0)
+        }
+        video.src = url
+      })
+
+      if (duration > 60) {
+        alert('El video debe durar máximo 1 minuto.')
+        return
+      }
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      alert('El archivo debe pesar máximo 20 MB.')
+      return
+    }
+
+    setMediaFile(file)
+    setMediaPreview(URL.createObjectURL(file))
+  }
+
+  const clearMedia = () => {
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview)
+    setMediaFile(null)
+    setMediaPreview('')
+  }
+
   const handlePostTweet = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!content.trim() || !user || posting) return
+    if ((!content.trim() && !mediaFile) || !user || posting) return
 
     setPosting(true)
     const text = content.trim()
@@ -125,39 +173,64 @@ export default function Home() {
       .insert([
         {
           user_id: user.id,
-          content: text,
+          content: text || ' ',
         },
       ])
       .select('id')
       .single()
-    setPosting(false)
 
     if (error || !data) {
+      setPosting(false)
       alert('Error al publicar el tweet: ' + (error?.message ?? 'intenta de nuevo'))
-    } else {
-      setContent('')
-
-      const names = Array.from(
-        new Set((text.match(/(?<![\w@])@[A-Za-z0-9_]+/g) ?? []).map((match) => match.slice(1)))
-      )
-
-      if (names.length > 0) {
-        const { data: found } = await supabase
-          .from('profiles')
-          .select('id, username')
-          .or(names.map((name) => `username.ilike.${name}`).join(','))
-
-        const rows = (found ?? [])
-          .filter((profile) => profile.id !== user.id)
-          .map((profile) => ({ tweet_id: data.id as string, mentioned_user_id: profile.id }))
-
-        if (rows.length > 0) {
-          await supabase.from('tweet_mentions').insert(rows)
-        }
-      }
-
-      fetchTweets(feed, user.id)
+      return
     }
+
+    if (mediaFile) {
+      const ext = mediaFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const path = `${user.id}/${data.id}/${Date.now()}.${ext}`
+      const { error: uploadError } = await supabase.storage.from('tweets').upload(path, mediaFile, {
+        upsert: true,
+        cacheControl: '3600',
+      })
+
+      if (!uploadError) {
+        const { data: publicUrl } = supabase.storage.from('tweets').getPublicUrl(path)
+        await supabase.from('tweet_media').insert([
+          {
+            tweet_id: data.id,
+            media_url: publicUrl.publicUrl,
+            media_type: mediaFile.type.startsWith('video/') ? 'video' : 'image',
+            alt_text: null,
+          },
+        ])
+      }
+    }
+
+    setPosting(false)
+    setContent('')
+    setMediaFile(null)
+    setMediaPreview('')
+
+    const names = Array.from(
+      new Set((text.match(/(?<![\w@])@[A-Za-z0-9_]+/g) ?? []).map((match) => match.slice(1)))
+    )
+
+    if (names.length > 0) {
+      const { data: found } = await supabase
+        .from('profiles')
+        .select('id, username')
+        .or(names.map((name) => `username.ilike.${name}`).join(','))
+
+      const rows = (found ?? [])
+        .filter((profile) => profile.id !== user.id)
+        .map((profile) => ({ tweet_id: data.id as string, mentioned_user_id: profile.id }))
+
+      if (rows.length > 0) {
+        await supabase.from('tweet_mentions').insert(rows)
+      }
+    }
+
+    fetchTweets(feed, user.id)
   }
 
   const handleToggleLike = async (tweetId: string, isLiked: boolean) => {
@@ -261,13 +334,50 @@ export default function Home() {
             maxLength={280}
             className="min-h-[100px] w-full resize-none border-none bg-transparent text-lg text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
-          <div className="flex items-center justify-between border-t border-border pt-2">
-            <span className="text-xs text-muted-foreground">
-              {280 - content.length} caracteres restantes
-            </span>
+
+          {mediaPreview && (
+            <div className="relative mt-3 overflow-hidden rounded-2xl border border-border">
+              {mediaFile?.type.startsWith('video/') ? (
+                <video src={mediaPreview} controls className="max-h-80 w-full bg-black" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mediaPreview} alt="Vista previa" className="max-h-80 w-full object-cover" />
+              )}
+              <button
+                type="button"
+                onClick={clearMedia}
+                aria-label="Quitar archivo"
+                className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-1 text-xs font-semibold text-white transition hover:bg-black"
+              >
+                Quitar
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-border pt-3">
+            <div className="flex items-center gap-3">
+              <label className="cursor-pointer rounded-full p-2 text-accent transition hover:bg-accent/10">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <path d="M21 15l-5-5L5 21" />
+                </svg>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null
+                    handleMediaChange(file)
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+              <span className="text-xs text-muted-foreground">{280 - content.length}</span>
+            </div>
             <button
               type="submit"
-              disabled={!content.trim() || posting}
+              disabled={(!content.trim() && !mediaFile) || posting}
               className="rounded-full bg-accent px-5 py-2 font-bold text-accent-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {posting ? 'Publicando...' : 'Publicar'}
