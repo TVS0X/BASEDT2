@@ -85,10 +85,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
       setFollowing(followingCount ?? 0)
       setIsFollowing(Boolean(followRow))
 
-      const { data: tweetsData } = await supabase
-        .from('tweets')
-        .select(
-          `
+      const tweetSelect = `
           id,
           content,
           created_at,
@@ -100,21 +97,46 @@ export default function PublicProfilePage({ username }: { username: string }) {
           ),
           likes (user_id),
           retweets (user_id),
-          bookmarks (
-          user_id
-        ),
-        tweet_media (
-          id,
-          media_url,
-          media_type,
-          alt_text
-        )
+          bookmarks (user_id),
+          tweet_media (id, media_url, media_type, alt_text)
         `
-        )
-        .eq('user_id', data.id)
-        .order('created_at', { ascending: false })
 
-      if (tweetsData) setTweets(tweetsData as unknown as TweetData[])
+      const [{ data: tweetsData }, { data: repostData }] = await Promise.all([
+        supabase
+          .from('tweets')
+          .select(tweetSelect)
+          .eq('user_id', data.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('retweets')
+          .select(`created_at, tweets (${tweetSelect})`)
+          .eq('user_id', data.id)
+          .order('created_at', { ascending: false }),
+      ])
+
+      const own = (tweetsData ?? []) as unknown as TweetData[]
+      const reposts = ((repostData ?? []) as unknown as {
+        created_at: string
+        tweets: TweetData | TweetData[] | null
+      }[])
+        .map((row) => {
+          const tweet = Array.isArray(row.tweets) ? row.tweets[0] ?? null : row.tweets
+          if (!tweet) return null
+          return {
+            ...tweet,
+            reposted_by: { username: data.username, display_name: data.display_name },
+            reposted_at: row.created_at,
+          } as TweetData
+        })
+        .filter((tweet): tweet is TweetData => Boolean(tweet))
+
+      const merged = [...own, ...reposts].sort((a, b) => {
+        const dateA = new Date(a.reposted_at ?? a.created_at).getTime()
+        const dateB = new Date(b.reposted_at ?? b.created_at).getTime()
+        return dateB - dateA
+      })
+
+      setTweets(merged)
       setLoading(false)
     }
 

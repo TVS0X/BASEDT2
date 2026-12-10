@@ -23,9 +23,7 @@ export default function Home() {
   const supabase = createClient()
 
   const fetchTweets = async (scope: FeedScope, currentUserId?: string) => {
-    let query = supabase
-      .from('tweets')
-      .select(`
+    const tweetSelect = `
         id,
         content,
         created_at,
@@ -35,42 +33,72 @@ export default function Home() {
           display_name,
           avatar_url
         ),
-        likes (
-          user_id
-        ),
-        retweets (
-          user_id
-        ),
-        bookmarks (
-          user_id
-        ),
-        tweet_media (
-          id,
-          media_url,
-          media_type,
-          alt_text
-        )
-      `)
-      .order('created_at', { ascending: false })
+        likes (user_id),
+        retweets (user_id),
+        bookmarks (user_id),
+        tweet_media (id, media_url, media_type, alt_text)
+      `
 
+    let authorIds: string[] | null = null
     if (scope === 'following' && currentUserId) {
       const { data: followingRows } = await supabase
         .from('follows')
         .select('following_id')
         .eq('follower_id', currentUserId)
-
-      const authorIds = [currentUserId, ...(followingRows ?? []).map((row) => row.following_id)]
-      query = query.in('user_id', authorIds)
+      authorIds = [currentUserId, ...(followingRows ?? []).map((row) => row.following_id)]
     }
 
-    const { data, error } = await query
+    let tweetsQuery = supabase.from('tweets').select(tweetSelect).order('created_at', { ascending: false })
+    if (authorIds) tweetsQuery = tweetsQuery.in('user_id', authorIds)
+
+    let repostsQuery = supabase
+      .from('retweets')
+      .select(`created_at, user_id, profiles:user_id (username, display_name), tweets (${tweetSelect})`)
+      .order('created_at', { ascending: false })
+      .limit(50)
+    if (authorIds) repostsQuery = repostsQuery.in('user_id', authorIds)
+
+    const [{ data, error }, { data: repostData }] = await Promise.all([tweetsQuery, repostsQuery])
 
     if (error) {
       console.error('Error al obtener tweets:', error)
       setTweets([])
-    } else if (data) {
-      setTweets(data as unknown as TweetData[])
+      return
     }
+
+    const own = (data ?? []) as unknown as TweetData[]
+    const reposts = ((repostData ?? []) as unknown as {
+      created_at: string
+      profiles: { username: string; display_name: string } | { username: string; display_name: string }[] | null
+      tweets: TweetData | TweetData[] | null
+    }[])
+      .map((row) => {
+        const tweet = Array.isArray(row.tweets) ? row.tweets[0] ?? null : row.tweets
+        const reposter = Array.isArray(row.profiles) ? row.profiles[0] ?? null : row.profiles
+        if (!tweet || !reposter) return null
+        return {
+          ...tweet,
+          reposted_by: { username: reposter.username, display_name: reposter.display_name },
+          reposted_at: row.created_at,
+        } as TweetData
+      })
+      .filter((tweet): tweet is TweetData => Boolean(tweet))
+
+    const merged = [...own, ...reposts].sort((a, b) => {
+      const dateA = new Date(a.reposted_at ?? a.created_at).getTime()
+      const dateB = new Date(b.reposted_at ?? b.created_at).getTime()
+      return dateB - dateA
+    })
+
+    const seen = new Set<string>()
+    const deduped = merged.filter((tweet) => {
+      const key = `${tweet.reposted_by ? 'rt' : 'tw'}:${tweet.id}:${tweet.reposted_by?.username ?? ''}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+
+    setTweets(deduped)
   }
 
   useEffect(() => {

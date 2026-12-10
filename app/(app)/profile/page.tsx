@@ -54,11 +54,11 @@ export default function ProfilePage() {
     setBirthDate(data.birth_date || '')
   }
 
-  const loadTweets = async (currentUserId: string) => {
-    const { data: tweetsData } = await supabase
-      .from('tweets')
-      .select(
-        `
+  const loadTweets = async (
+    currentUserId: string,
+    profileInfo?: { username: string; display_name: string }
+  ) => {
+    const tweetSelect = `
         id,
         content,
         created_at,
@@ -70,23 +70,46 @@ export default function ProfilePage() {
         ),
         likes (user_id),
         retweets (user_id),
-        bookmarks (
-          user_id
-        ),
-        tweet_media (
-          id,
-          media_url,
-          media_type,
-          alt_text
-        )
+        bookmarks (user_id),
+        tweet_media (id, media_url, media_type, alt_text)
       `
-      )
-      .eq('user_id', currentUserId)
-      .order('created_at', { ascending: false })
 
-    if (tweetsData) {
-      setMyTweets(tweetsData as unknown as TweetData[])
-    }
+    const [{ data: tweetsData }, { data: repostData }] = await Promise.all([
+      supabase
+        .from('tweets')
+        .select(tweetSelect)
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('retweets')
+        .select(`created_at, tweets (${tweetSelect})`)
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false }),
+    ])
+
+    const own = (tweetsData ?? []) as unknown as TweetData[]
+    const reposts = ((repostData ?? []) as unknown as {
+      created_at: string
+      tweets: TweetData | TweetData[] | null
+    }[])
+      .map((row) => {
+        const tweet = Array.isArray(row.tweets) ? row.tweets[0] ?? null : row.tweets
+        if (!tweet) return null
+        return {
+          ...tweet,
+          reposted_by: profileInfo ?? { username: '', display_name: '' },
+          reposted_at: row.created_at,
+        } as TweetData
+      })
+      .filter((tweet): tweet is TweetData => Boolean(tweet))
+
+    const merged = [...own, ...reposts].sort((a, b) => {
+      const dateA = new Date(a.reposted_at ?? a.created_at).getTime()
+      const dateB = new Date(b.reposted_at ?? b.created_at).getTime()
+      return dateB - dateA
+    })
+
+    setMyTweets(merged)
   }
 
   const loadProfileData = async () => {
@@ -125,7 +148,10 @@ export default function ProfilePage() {
     setFollowers(followersCount ?? 0)
     setFollowing(followingCount ?? 0)
 
-    await loadTweets(user.id)
+    await loadTweets(user.id, {
+      username: profileData?.username ?? '',
+      display_name: profileData?.display_name ?? '',
+    })
     setLoading(false)
   }
 

@@ -25,6 +25,11 @@ export interface TweetData {
   retweets?: { user_id: string }[] | null
   bookmarks?: { user_id: string }[] | null
   tweet_media?: TweetMedia[] | null
+  reposted_by?: {
+    username: string
+    display_name: string
+  } | null
+  reposted_at?: string | null
 }
 
 interface TweetCardProps {
@@ -109,6 +114,14 @@ export default function TweetCard({
 
   return (
     <article className="p-4 border-b border-border hover:bg-muted/40 transition">
+      {tweet.reposted_by && (
+        <div className="mb-2 flex items-center gap-2 pl-8 text-xs font-semibold text-muted-foreground">
+          <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+            <path d="M4.5 3.88l4.4 4.4-1.41 1.41L4.5 6.71V17h11v2H3.5V5.88l-1.09 1.09L1 5.56l3.5-3.68zM19.5 20.12l-4.4-4.4 1.41-1.41 2.99 2.99V7h-11V5h13v11.12l1.09-1.09 1.41 1.41-3.5 3.68z" />
+          </svg>
+          <span>{tweet.reposted_by.display_name || tweet.reposted_by.username} reposteó</span>
+        </div>
+      )}
       <div className="flex space-x-3">
         {username ? (
           <Link

@@ -57,6 +57,8 @@ export default function ConnectionsClient({ username }: { username: string }) {
   const supabase = createClient()
 
   useEffect(() => {
+    let active = true
+
     const load = async () => {
       const {
         data: { user },
@@ -72,6 +74,8 @@ export default function ConnectionsClient({ username }: { username: string }) {
         .select('id, username, display_name')
         .ilike('username', username)
         .maybeSingle()
+
+      if (!active) return
 
       if (!profile) {
         setNotFound(true)
@@ -93,6 +97,7 @@ export default function ConnectionsClient({ username }: { username: string }) {
               .eq('follower_id', profile.id)
 
       const { data } = await query
+      if (!active) return
 
       const rows = (data ?? []) as unknown as { profiles: Person | Person[] | null }[]
       const list = rows
@@ -103,8 +108,11 @@ export default function ConnectionsClient({ username }: { username: string }) {
       setLoading(false)
     }
 
-    setLoading(true)
     load()
+
+    return () => {
+      active = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username, tab])
 
@@ -142,7 +150,11 @@ export default function ConnectionsClient({ username }: { username: string }) {
       <div className="flex border-b border-border">
         <button
           type="button"
-          onClick={() => setTab('followers')}
+          onClick={() => {
+            setTab('followers')
+            setLoading(true)
+            setPeople([])
+          }}
           className={`flex-1 py-3 text-sm font-semibold transition hover:bg-muted ${
             tab === 'followers'
               ? 'border-b-2 border-accent text-foreground'
@@ -153,7 +165,11 @@ export default function ConnectionsClient({ username }: { username: string }) {
         </button>
         <button
           type="button"
-          onClick={() => setTab('following')}
+          onClick={() => {
+            setTab('following')
+            setLoading(true)
+            setPeople([])
+          }}
           className={`flex-1 py-3 text-sm font-semibold transition hover:bg-muted ${
             tab === 'following'
               ? 'border-b-2 border-accent text-foreground'
