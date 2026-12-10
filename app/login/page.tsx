@@ -5,11 +5,13 @@ import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import ThemeToggle from '@/components/ThemeToggle'
 
+type Mode = 'login' | 'register' | 'reset'
+
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
-  const [isRegistering, setIsRegistering] = useState(false)
+  const [mode, setMode] = useState<Mode>('login')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -24,7 +26,7 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      if (isRegistering) {
+      if (mode === 'register') {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -43,14 +45,20 @@ export default function LoginPage() {
             await supabase.auth.signOut()
             setMessage('Cuenta creada con éxito. Inicia sesión con tu correo y contraseña.')
           } else {
-            setMessage(
-              'Cuenta creada. Revisa tu correo, confirma tu cuenta y luego inicia sesión.'
-            )
+            setMessage('Cuenta creada. Revisa tu correo, confirma tu cuenta y luego inicia sesión.')
           }
-
-          setIsRegistering(false)
+          setMode('login')
           setUsername('')
           setPassword('')
+        }
+      } else if (mode === 'reset') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+        })
+        if (error) {
+          setError(error.message)
+        } else {
+          setMessage('Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.')
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -71,6 +79,13 @@ export default function LoginPage() {
     }
   }
 
+  const title =
+    mode === 'register'
+      ? 'Crear cuenta en Nidus'
+      : mode === 'reset'
+        ? 'Restablecer contraseña'
+        : 'Iniciar sesión'
+
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 text-foreground">
       <div className="absolute right-4 top-4">
@@ -82,9 +97,12 @@ export default function LoginPage() {
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-lg font-black text-accent-foreground">
             N
           </span>
-          <h1 className="text-center text-3xl font-bold">
-            {isRegistering ? 'Crear cuenta en Nidus' : 'Iniciar sesión'}
-          </h1>
+          <h1 className="text-center text-3xl font-bold">{title}</h1>
+          {mode === 'reset' && (
+            <p className="text-center text-sm text-muted-foreground">
+              Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.
+            </p>
+          )}
         </div>
 
         {error && (
@@ -100,7 +118,7 @@ export default function LoginPage() {
         )}
 
         <form onSubmit={handleAuth} className="space-y-4">
-          {isRegistering && (
+          {mode === 'register' && (
             <div>
               <label className="mb-1 block text-sm font-medium">Nombre de usuario</label>
               <input
@@ -126,41 +144,80 @@ export default function LoginPage() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium">Contraseña</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-border bg-muted p-3 text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
-              placeholder="••••••••"
-            />
-          </div>
+          {mode !== 'reset' && (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-sm font-medium">Contraseña</label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('reset')
+                      setError(null)
+                      setMessage(null)
+                    }}
+                    className="text-sm font-medium text-accent hover:underline"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                )}
+              </div>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-lg border border-border bg-muted p-3 text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
+                placeholder="••••••••"
+              />
+            </div>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-full bg-foreground py-3 font-bold text-background transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? 'Procesando...' : isRegistering ? 'Registrarse' : 'Entrar'}
+            {loading
+              ? 'Procesando...'
+              : mode === 'register'
+                ? 'Registrarse'
+                : mode === 'reset'
+                  ? 'Enviar enlace'
+                  : 'Entrar'}
           </button>
         </form>
 
-        <p className="text-center text-sm text-muted-foreground">
-          {isRegistering ? '¿Ya tienes una cuenta?' : '¿No tienes cuenta?'}
-          <button
-            type="button"
-            onClick={() => {
-              setIsRegistering(!isRegistering)
-              setError(null)
-              setMessage(null)
-            }}
-            className="ml-2 font-semibold text-accent hover:underline"
-          >
-            {isRegistering ? 'Inicia sesión' : 'Regístrate'}
-          </button>
-        </p>
+        <div className="space-y-2 text-center text-sm text-muted-foreground">
+          {mode === 'reset' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login')
+                setError(null)
+                setMessage(null)
+              }}
+              className="font-semibold text-accent hover:underline"
+            >
+              Volver a iniciar sesión
+            </button>
+          ) : (
+            <p>
+              {mode === 'register' ? '¿Ya tienes una cuenta?' : '¿No tienes cuenta?'}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'register' ? 'login' : 'register')
+                  setError(null)
+                  setMessage(null)
+                }}
+                className="ml-2 font-semibold text-accent hover:underline"
+              >
+                {mode === 'register' ? 'Inicia sesión' : 'Regístrate'}
+              </button>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )
