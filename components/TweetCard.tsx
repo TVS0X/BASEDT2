@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 
 export interface TweetAuthor {
@@ -121,13 +121,19 @@ export default function TweetCard({
   const bookmarked =
     isBookmarked ?? tweet.bookmarks?.some((bookmark) => bookmark.user_id === currentUserId) ?? false
   const replyCount = getCount(tweet.replies)
-  const viewCount = getCount(tweet.tweet_views)
+  const [views, setViews] = useState(() => getCount(tweet.tweet_views))
+
+  useEffect(() => {
+    const fromProps = getCount(tweet.tweet_views)
+    setViews((current) => (current > fromProps ? current : fromProps))
+  }, [tweet.id, tweet.tweet_views])
 
   useEffect(() => {
     if (!currentUserId) return
     const key = `viewed:${tweet.id}`
     if (sessionStorage.getItem(key)) return
     sessionStorage.setItem(key, '1')
+    setViews((current) => current + 1)
     const supabase = createClient()
     void supabase.from('tweet_views').insert([{ tweet_id: tweet.id }])
   }, [tweet.id, currentUserId])
@@ -259,7 +265,7 @@ export default function TweetCard({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
                 <circle cx="12" cy="12" r="2.5" />
               </svg>
-              {viewCount > 0 && <span>{viewCount}</span>}
+              {views > 0 && <span>{views}</span>}
             </span>
 
             <button
