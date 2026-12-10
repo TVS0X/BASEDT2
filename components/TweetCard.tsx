@@ -182,9 +182,7 @@ export default function TweetCard({
             </Link>
           </div>
 
-          <Link href={`/tweet/${tweet.id}`} className="block">
-            <TweetText content={tweet.content} />
-          </Link>
+          <TweetText content={tweet.content} />
 
           {tweet.tweet_media && tweet.tweet_media.length > 0 && (
             <div className="mt-3 overflow-hidden rounded-2xl border border-border">
