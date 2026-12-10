@@ -80,6 +80,7 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
   const [tweets, setTweets] = useState<TweetData[]>([])
   const [people, setPeople] = useState<Person[]>([])
   const [trends, setTrends] = useState<Trend[]>([])
+  const [suggested, setSuggested] = useState<Person[]>([])
   const [userId, setUserId] = useState('')
   const [loading, setLoading] = useState(Boolean(initialQuery.trim()))
   const [loadingTrends, setLoadingTrends] = useState(true)
@@ -102,13 +103,22 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
 
       setUserId(user.id)
 
-      const { data } = await supabase
-        .from('tweets')
-        .select('content')
-        .order('created_at', { ascending: false })
-        .limit(200)
+      const [{ data: trendData }, { data: peopleData }] = await Promise.all([
+        supabase
+          .from('tweets')
+          .select('content')
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url, bio')
+          .neq('id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(5),
+      ])
 
-      setTrends(buildTrends((data ?? []).map((row) => row.content as string)))
+      setTrends(buildTrends((trendData ?? []).map((row) => row.content as string)))
+      setSuggested((peopleData ?? []) as Person[])
       setLoadingTrends(false)
     }
 
@@ -258,7 +268,7 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
   return (
     <div>
       <header className="sticky top-14 z-10 border-b border-border bg-background/85 p-4 backdrop-blur-md lg:top-0">
-        <h1 className="text-xl font-bold">Buscar</h1>
+        <h1 className="text-xl font-bold">Explorar</h1>
         <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-muted px-4 py-2">
           <svg
             className="h-4 w-4 shrink-0 text-muted-foreground"
@@ -327,6 +337,17 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
                 </span>
               </Link>
             ))
+          )}
+
+          {suggested.length > 0 && (
+            <>
+              <h2 className="border-b border-border p-4 text-sm font-bold text-muted-foreground">
+                A quién seguir
+              </h2>
+              {suggested.map((person) => (
+                <PersonCard key={person.id} person={person} />
+              ))}
+            </>
           )}
         </div>
       ) : (
