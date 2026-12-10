@@ -130,12 +130,18 @@ export default function TweetCard({
 
   useEffect(() => {
     if (!currentUserId) return
-    const key = `viewed:${tweet.id}`
+    const key = `viewed:v2:${tweet.id}`
     if (sessionStorage.getItem(key)) return
-    sessionStorage.setItem(key, '1')
-    setViews((current) => current + 1)
+
     const supabase = createClient()
-    void supabase.from('tweet_views').insert([{ tweet_id: tweet.id }])
+    const registerView = async () => {
+      const { error } = await supabase.from('tweet_views').insert([{ tweet_id: tweet.id }])
+      if (error) return
+      sessionStorage.setItem(key, '1')
+      setViews((current) => current + 1)
+    }
+
+    void registerView()
   }, [tweet.id, currentUserId])
 
   return (
