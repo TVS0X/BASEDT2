@@ -226,11 +226,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between border-r border-border bg-background px-3 py-4 lg:flex">
         <div>
-          <Link href="/" className="flex items-center gap-2 px-3 py-2 text-2xl font-black tracking-tight">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm text-accent-foreground">
-              N
-            </span>
-            Nidus
+          <Link href="/" className="flex items-center gap-3 px-3 py-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-nidus.jpg" alt="Nidus" className="h-10 w-10 rounded-xl object-cover" />
+            <span className="text-2xl font-black tracking-tight">Nidus</span>
           </Link>
           <NavLinks pathname={pathname} unread={unread} />
         </div>
@@ -258,10 +257,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <Link href="/" className="flex items-center gap-2 text-lg font-black tracking-tight">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs text-accent-foreground">
-            N
-          </span>
-          Nidus
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-nidus.jpg" alt="Nidus" className="h-8 w-8 rounded-lg object-cover" />
+          <span>Nidus</span>
         </Link>
 
         <div className="flex flex-1 items-center justify-end gap-1">
@@ -304,10 +302,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => setOpen(false)}
                   className="flex items-center gap-2 text-xl font-black tracking-tight"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs text-accent-foreground">
-                    N
-                  </span>
-                  Nidus
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logo-nidus.jpg" alt="Nidus" className="h-8 w-8 rounded-lg object-cover" />
+                  <span>Nidus</span>
                 </Link>
                 <button
                   type="button"

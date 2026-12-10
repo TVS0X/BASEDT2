@@ -93,10 +93,9 @@ export default function LoginPage() {
       </div>
 
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-surface p-8">
-        <div className="flex flex-col items-center gap-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-lg font-black text-accent-foreground">
-            N
-          </span>
+        <div className="flex flex-col items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-nidus.jpg" alt="Nidus" className="h-16 w-16 rounded-2xl object-cover" />
           <h1 className="text-center text-3xl font-bold">{title}</h1>
           {mode === 'reset' && (
             <p className="text-center text-sm text-muted-foreground">
