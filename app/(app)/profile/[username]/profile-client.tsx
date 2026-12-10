@@ -421,7 +421,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
         ) : (
           tweets.map((tweet) => (
             <TweetCard
-              key={tweet.id}
+              key={`${tweet.reposted_by?.username ?? 'post'}-${tweet.id}`}
               tweet={tweet}
               currentUserId={currentUserId}
               onToggleLike={handleToggleLike}

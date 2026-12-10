@@ -424,7 +424,7 @@ export default function Home() {
         ) : (
           tweets.map((tweet) => (
             <TweetCard
-              key={tweet.id}
+              key={`${tweet.reposted_by?.username ?? 'post'}-${tweet.id}`}
               tweet={tweet}
               currentUserId={user?.id}
               onToggleLike={handleToggleLike}

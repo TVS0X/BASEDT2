@@ -201,7 +201,7 @@ export default function BookmarksPage() {
         ) : (
           tweets.map((tweet) => (
             <TweetCard
-              key={tweet.id}
+              key={`${tweet.reposted_by?.username ?? 'post'}-${tweet.id}`}
               tweet={tweet}
               currentUserId={userId}
               isBookmarked
