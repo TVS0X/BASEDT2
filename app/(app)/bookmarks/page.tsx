@@ -158,6 +158,16 @@ export default function BookmarksPage() {
     if (error) toggleRetweetState(tweetId, userId, isRetweeted)
   }
 
+  const handleDeleteTweet = async (tweetId: string) => {
+    if (!userId) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: tweetId })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    setTweets((current) => current.filter((tweet) => tweet.id !== tweetId))
+  }
+
   if (loading) {
     return (
       <div>
@@ -205,6 +215,7 @@ export default function BookmarksPage() {
               onToggleLike={handleToggleLike}
               onToggleRetweet={handleToggleRetweet}
               onToggleBookmark={handleToggleBookmark}
+              onDelete={handleDeleteTweet}
             />
           ))
         )}

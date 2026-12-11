@@ -42,6 +42,14 @@ export default function Home() {
       `
 
     let authorIds: string[] | null = null
+    let blockedIds: string[] = []
+    if (currentUserId) {
+      const { data: blockedRows } = await supabase
+        .from('blocks')
+        .select('blocked_id')
+        .eq('blocker_id', currentUserId)
+      blockedIds = (blockedRows ?? []).map((row) => row.blocked_id as string)
+    }
     if (scope === 'following' && currentUserId) {
       const { data: followingRows } = await supabase
         .from('follows')
@@ -100,7 +108,11 @@ export default function Home() {
       return true
     })
 
-    setTweets(deduped)
+    const filtered = blockedIds.length
+      ? deduped.filter((tweet) => !blockedIds.includes(tweet.user_id))
+      : deduped
+
+    setTweets(filtered)
   }
 
   useEffect(() => {
@@ -311,6 +323,16 @@ export default function Home() {
     if (error) toggleBookmarkState(tweetId, user.id, isBookmarked)
   }
 
+  const handleDeleteTweet = async (tweetId: string) => {
+    if (!user) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: tweetId })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    setTweets((current) => current.filter((tweet) => tweet.id !== tweetId))
+  }
+
   if (loading) {
     return (
       <div>
@@ -432,6 +454,7 @@ export default function Home() {
               onToggleLike={handleToggleLike}
               onToggleRetweet={handleToggleRetweet}
               onToggleBookmark={handleToggleBookmark}
+              onDelete={handleDeleteTweet}
             />
           ))
         )}

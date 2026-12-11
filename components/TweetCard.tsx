@@ -43,6 +43,7 @@ interface TweetCardProps {
   onToggleLike?: (tweetId: string, isLiked: boolean) => void
   onToggleRetweet?: (tweetId: string, isRetweeted: boolean) => void
   onToggleBookmark?: (tweetId: string, isBookmarked: boolean) => void
+  onDelete?: (tweetId: string) => void
 }
 
 function getAuthor(tweet: TweetData): TweetAuthor | null {
@@ -110,7 +111,9 @@ export default function TweetCard({
   onToggleLike,
   onToggleRetweet,
   onToggleBookmark,
+  onDelete,
 }: TweetCardProps) {
+  const [menuOpen, setMenuOpen] = useState(false)
   const author = getAuthor(tweet)
   const username = author?.username ?? ''
   const initial = (username || 'U')[0].toUpperCase()
@@ -121,12 +124,10 @@ export default function TweetCard({
   const bookmarked =
     isBookmarked ?? tweet.bookmarks?.some((bookmark) => bookmark.user_id === currentUserId) ?? false
   const replyCount = getCount(tweet.replies)
-  const [views, setViews] = useState(() => getCount(tweet.tweet_views))
-
-  useEffect(() => {
-    const fromProps = getCount(tweet.tweet_views)
-    setViews((current) => (current > fromProps ? current : fromProps))
-  }, [tweet.id, tweet.tweet_views])
+  const baseViews = getCount(tweet.tweet_views)
+  const [extraViews, setExtraViews] = useState(0)
+  const [viewedTweetId, setViewedTweetId] = useState('')
+  const views = baseViews + (viewedTweetId === tweet.id ? extraViews : 0)
 
   useEffect(() => {
     if (!currentUserId) return
@@ -138,7 +139,8 @@ export default function TweetCard({
       const { error } = await supabase.from('tweet_views').insert([{ tweet_id: tweet.id }])
       if (error) return
       sessionStorage.setItem(key, '1')
-      setViews((current) => current + 1)
+      setViewedTweetId(tweet.id)
+      setExtraViews(1)
     }
 
     void registerView()
@@ -179,19 +181,53 @@ export default function TweetCard({
         )}
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center space-x-2 flex-wrap">
-            {username ? (
-              <Link href={`/profile/${username}`} className="font-bold hover:underline truncate">
-                {author?.display_name || username}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center space-x-2 flex-wrap">
+              {username ? (
+                <Link href={`/profile/${username}`} className="font-bold hover:underline truncate">
+                  {author?.display_name || username}
+                </Link>
+              ) : (
+                <span className="font-bold">Usuario</span>
+              )}
+              {username && <span className="text-muted-foreground text-sm">@{username}</span>}
+              <span className="text-muted-foreground text-sm">·</span>
+              <Link href={`/tweet/${tweet.id}`} className="text-muted-foreground text-sm hover:underline">
+                {formatDate(tweet.created_at)}
               </Link>
-            ) : (
-              <span className="font-bold">Usuario</span>
+            </div>
+
+            {currentUserId === tweet.user_id && onDelete && (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((value) => !value)}
+                  aria-label="Más opciones"
+                  className="rounded-full p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                >
+                  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                    <circle cx="5" cy="12" r="2" />
+                    <circle cx="12" cy="12" r="2" />
+                    <circle cx="19" cy="12" r="2" />
+                  </svg>
+                </button>
+                {menuOpen && (
+                  <div className="absolute right-0 top-8 z-10 min-w-36 rounded-xl border border-border bg-surface py-1 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        const ok = window.confirm('¿Eliminar esta publicación?')
+                        if (ok) onDelete(tweet.id)
+                      }}
+                      className="flex w-full items-center gap-2 px-4 py-2 text-sm font-semibold text-red-500 transition hover:bg-muted"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
-            {username && <span className="text-muted-foreground text-sm">@{username}</span>}
-            <span className="text-muted-foreground text-sm">·</span>
-            <Link href={`/tweet/${tweet.id}`} className="text-muted-foreground text-sm hover:underline">
-              {formatDate(tweet.created_at)}
-            </Link>
           </div>
 
           <TweetText content={tweet.content} />

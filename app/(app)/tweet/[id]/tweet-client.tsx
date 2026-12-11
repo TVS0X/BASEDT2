@@ -223,6 +223,16 @@ export default function TweetClient({ tweetId }: { tweetId: string }) {
     })
   }
 
+  const handleDeleteTweet = async (id: string) => {
+    if (!currentUserId) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: id })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    router.push('/')
+  }
+
   if (loading) {
     return (
       <div>
@@ -267,6 +277,7 @@ export default function TweetClient({ tweetId }: { tweetId: string }) {
         onToggleLike={handleToggleLike}
         onToggleRetweet={handleToggleRetweet}
         onToggleBookmark={handleToggleBookmark}
+        onDelete={handleDeleteTweet}
       />
 
       <div className="border-b border-border p-4">

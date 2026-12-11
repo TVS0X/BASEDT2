@@ -1120,3 +1120,59 @@ drop policy if exists "tweet_views_insert_auth" on public.tweet_views;
 create policy "tweet_views_insert_auth" on public.tweet_views
   for insert
   with check (auth.uid() is not null);
+
+-- =============================================================================
+-- 18. BORRAR TWEET PROPIO
+-- =============================================================================
+
+drop policy if exists \"tweets_delete_own\" on public.tweets;
+create policy \"tweets_delete_own\" on public.tweets
+  for delete
+  using (auth.uid() = user_id);
+
+create or replace function public.delete_own_tweet(p_tweet_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as \$\$
+begin
+  if not exists (
+    select 1 from public.tweets where id = p_tweet_id and user_id = auth.uid()
+  ) then
+    raise exception 'not allowed';
+  end if;
+
+  delete from public.tweet_views where tweet_id = p_tweet_id;
+  delete from public.replies where tweet_id = p_tweet_id;
+  delete from public.tweet_mentions where tweet_id = p_tweet_id;
+  delete from public.tweet_media where tweet_id = p_tweet_id;
+  delete from public.bookmarks where tweet_id = p_tweet_id;
+  delete from public.retweets where tweet_id = p_tweet_id;
+  delete from public.likes where tweet_id = p_tweet_id;
+  delete from public.tweets where id = p_tweet_id and user_id = auth.uid();
+end;
+\$\$;
+
+grant execute on function public.delete_own_tweet(uuid) to authenticated;
+
+-- =============================================================================
+-- 19. BLOCKS
+-- =============================================================================
+
+alter table public.blocks enable row level security;
+
+drop policy if exists \"blocks_select_own\" on public.blocks;
+create policy \"blocks_select_own\" on public.blocks
+  for select
+  using (auth.uid() = blocker_id or auth.uid() = blocked_id);
+
+drop policy if exists \"blocks_insert_own\" on public.blocks;
+create policy \"blocks_insert_own\" on public.blocks
+  for insert
+  with check (auth.uid() = blocker_id);
+
+drop policy if exists \"blocks_delete_own\" on public.blocks;
+create policy \"blocks_delete_own\" on public.blocks
+  for delete
+  using (auth.uid() = blocker_id);

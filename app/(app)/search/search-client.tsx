@@ -268,6 +268,16 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
     if (error) toggleBookmarkState(tweetId, userId, isBookmarked)
   }
 
+  const handleDeleteTweet = async (tweetId: string) => {
+    if (!userId) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: tweetId })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    setTweets((current) => current.filter((tweet) => tweet.id !== tweetId))
+  }
+
   const hasTerm = Boolean(term)
 
   return (
@@ -410,6 +420,7 @@ function SearchInner({ initialQuery }: { initialQuery: string }) {
                   onToggleLike={handleToggleLike}
                   onToggleRetweet={handleToggleRetweet}
                   onToggleBookmark={handleToggleBookmark}
+                  onDelete={handleDeleteTweet}
                 />
               ))
             )

@@ -321,6 +321,16 @@ export default function ProfilePage() {
     if (error) toggleBookmarkState(tweetId, profile.id, isBookmarked)
   }
 
+  const handleDeleteTweet = async (tweetId: string) => {
+    if (!profile) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: tweetId })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    setMyTweets((current) => current.filter((tweet) => tweet.id !== tweetId))
+  }
+
   if (loading) {
     return (
       <div>
@@ -604,6 +614,7 @@ export default function ProfilePage() {
               onToggleLike={handleToggleLike}
               onToggleRetweet={handleToggleRetweet}
               onToggleBookmark={handleToggleBookmark}
+              onDelete={handleDeleteTweet}
             />
           ))
         )}

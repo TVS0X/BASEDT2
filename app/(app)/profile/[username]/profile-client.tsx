@@ -32,6 +32,8 @@ export default function PublicProfilePage({ username }: { username: string }) {
   const [following, setFollowing] = useState(0)
   const [isFollowing, setIsFollowing] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
+  const [isBlocked, setIsBlocked] = useState(false)
+  const [blockBusy, setBlockBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
 
@@ -63,7 +65,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
       const data = profileData as Profile
       setProfile(data)
 
-      const [{ count: followersCount }, { count: followingCount }, { data: followRow }] =
+      const [{ count: followersCount }, { count: followingCount }, { data: followRow }, { data: blockRow }] =
         await Promise.all([
           supabase
             .from('follows')
@@ -79,11 +81,18 @@ export default function PublicProfilePage({ username }: { username: string }) {
             .eq('follower_id', user.id)
             .eq('following_id', data.id)
             .maybeSingle(),
+          supabase
+            .from('blocks')
+            .select('blocker_id')
+            .eq('blocker_id', user.id)
+            .eq('blocked_id', data.id)
+            .maybeSingle(),
         ])
 
       setFollowers(followersCount ?? 0)
       setFollowing(followingCount ?? 0)
       setIsFollowing(Boolean(followRow))
+      setIsBlocked(Boolean(blockRow))
 
       const tweetSelect = `
           id,
@@ -147,7 +156,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
   }, [username])
 
   const handleToggleFollow = async () => {
-    if (!profile || !currentUserId || followBusy) return
+    if (!profile || !currentUserId || followBusy || isBlocked) return
 
     const next = !isFollowing
     setFollowBusy(true)
@@ -170,6 +179,57 @@ export default function PublicProfilePage({ username }: { username: string }) {
     }
 
     setFollowBusy(false)
+  }
+
+  const handleToggleBlock = async () => {
+    if (!profile || !currentUserId || blockBusy) return
+
+    const next = !isBlocked
+    const ok = window.confirm(
+      next ? `¿Bloquear a @${profile.username}?` : `¿Desbloquear a @${profile.username}?`
+    )
+    if (!ok) return
+
+    setBlockBusy(true)
+    setIsBlocked(next)
+
+    if (next) {
+      const { error } = await supabase
+        .from('blocks')
+        .insert([{ blocker_id: currentUserId, blocked_id: profile.id }])
+
+      if (error) {
+        setIsBlocked(false)
+        setBlockBusy(false)
+        alert('No se pudo bloquear: ' + error.message)
+        return
+      }
+
+      await Promise.all([
+        supabase.from('follows').delete().eq('follower_id', currentUserId).eq('following_id', profile.id),
+        supabase.from('follows').delete().eq('follower_id', profile.id).eq('following_id', currentUserId),
+      ])
+
+      if (isFollowing) {
+        setIsFollowing(false)
+        setFollowers((count) => Math.max(0, count - 1))
+      }
+    } else {
+      const { error } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('blocker_id', currentUserId)
+        .eq('blocked_id', profile.id)
+
+      if (error) {
+        setIsBlocked(true)
+        setBlockBusy(false)
+        alert('No se pudo desbloquear: ' + error.message)
+        return
+      }
+    }
+
+    setBlockBusy(false)
   }
 
   const patchTweet = (tweetId: string, patch: (tweet: TweetData) => TweetData) => {
@@ -249,6 +309,16 @@ export default function PublicProfilePage({ username }: { username: string }) {
           .eq('user_id', currentUserId)
 
     if (error) toggleBookmarkState(tweetId, currentUserId, isBookmarked)
+  }
+
+  const handleDeleteTweet = async (tweetId: string) => {
+    if (!currentUserId) return
+    const { error } = await supabase.rpc('delete_own_tweet', { p_tweet_id: tweetId })
+    if (error) {
+      alert('No se pudo eliminar la publicación: ' + error.message)
+      return
+    }
+    setTweets((current) => current.filter((tweet) => tweet.id !== tweetId))
   }
 
   if (loading) {
@@ -350,18 +420,34 @@ export default function PublicProfilePage({ username }: { username: string }) {
                 Editar perfil
               </Link>
             ) : (
-              <button
-                type="button"
-                onClick={handleToggleFollow}
-                disabled={followBusy}
-                className={`rounded-full px-4 py-1.5 text-sm font-bold transition disabled:opacity-50 ${
-                  isFollowing
-                    ? 'border border-border hover:border-red-500 hover:bg-red-500/10 hover:text-red-400'
-                    : 'bg-foreground text-background hover:opacity-90'
-                }`}
-              >
-                {followBusy ? '...' : isFollowing ? 'Siguiendo' : 'Seguir'}
-              </button>
+              <div className="flex items-center gap-2">
+                {!isBlocked && (
+                  <button
+                    type="button"
+                    onClick={handleToggleFollow}
+                    disabled={followBusy}
+                    className={`rounded-full px-4 py-1.5 text-sm font-bold transition disabled:opacity-50 ${
+                      isFollowing
+                        ? 'border border-border hover:border-red-500 hover:bg-red-500/10 hover:text-red-400'
+                        : 'bg-foreground text-background hover:opacity-90'
+                    }`}
+                  >
+                    {followBusy ? '...' : isFollowing ? 'Siguiendo' : 'Seguir'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleToggleBlock}
+                  disabled={blockBusy}
+                  className={`rounded-full border px-4 py-1.5 text-sm font-bold transition disabled:opacity-50 ${
+                    isBlocked
+                      ? 'border-border text-foreground hover:bg-muted'
+                      : 'border-red-500/40 text-red-500 hover:bg-red-500/10'
+                  }`}
+                >
+                  {blockBusy ? '...' : isBlocked ? 'Bloqueado' : 'Bloquear'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -416,7 +502,11 @@ export default function PublicProfilePage({ username }: { username: string }) {
         <h3 className="border-b border-border p-4 text-sm font-bold text-muted-foreground">
           Publicaciones
         </h3>
-        {tweets.length === 0 ? (
+        {isBlocked ? (
+          <p className="p-8 text-center text-muted-foreground">
+            Bloqueaste a @{profile.username}. Desbloquéalo para ver sus publicaciones.
+          </p>
+        ) : tweets.length === 0 ? (
           <p className="p-8 text-center text-muted-foreground">
             Este usuario aún no ha publicado nada.
           </p>
@@ -429,6 +519,7 @@ export default function PublicProfilePage({ username }: { username: string }) {
               onToggleLike={handleToggleLike}
               onToggleRetweet={handleToggleRetweet}
               onToggleBookmark={handleToggleBookmark}
+              onDelete={handleDeleteTweet}
             />
           ))
         )}
