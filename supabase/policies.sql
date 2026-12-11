@@ -986,8 +986,8 @@ create policy "tweet_views_insert_auth" on public.tweet_views
   for insert
   with check (auth.uid() is not null);
 
-drop policy if exists \"tweets_delete_own\" on public.tweets;
-create policy \"tweets_delete_own\" on public.tweets
+drop policy if exists "tweets_delete_own" on public.tweets;
+create policy "tweets_delete_own" on public.tweets
   for delete
   using (auth.uid() = user_id);
 
@@ -1019,17 +1019,17 @@ grant execute on function public.delete_own_tweet(uuid) to authenticated;
 
 alter table public.blocks enable row level security;
 
-drop policy if exists \"blocks_select_own\" on public.blocks;
-create policy \"blocks_select_own\" on public.blocks
+drop policy if exists "blocks_select_own" on public.blocks;
+create policy "blocks_select_own" on public.blocks
   for select
   using (auth.uid() = blocker_id or auth.uid() = blocked_id);
 
-drop policy if exists \"blocks_insert_own\" on public.blocks;
-create policy \"blocks_insert_own\" on public.blocks
+drop policy if exists "blocks_insert_own" on public.blocks;
+create policy "blocks_insert_own" on public.blocks
   for insert
   with check (auth.uid() = blocker_id);
 
-drop policy if exists \"blocks_delete_own\" on public.blocks;
-create policy \"blocks_delete_own\" on public.blocks
+drop policy if exists "blocks_delete_own" on public.blocks;
+create policy "blocks_delete_own" on public.blocks
   for delete
   using (auth.uid() = blocker_id);
