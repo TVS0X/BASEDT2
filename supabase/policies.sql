@@ -996,7 +996,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as \$\$
+as $$
 begin
   if not exists (
     select 1 from public.tweets where id = p_tweet_id and user_id = auth.uid()
@@ -1013,7 +1013,7 @@ begin
   delete from public.likes where tweet_id = p_tweet_id;
   delete from public.tweets where id = p_tweet_id and user_id = auth.uid();
 end;
-\$\$;
+$$;
 
 grant execute on function public.delete_own_tweet(uuid) to authenticated;
 
